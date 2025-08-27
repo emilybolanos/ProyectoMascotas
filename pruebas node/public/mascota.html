@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Red Social de Mascotas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+  <style>
+    body {
+      background: linear-gradient(135deg, #d0f0ec, #e0f7f4);
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 30px 20px;
+      color: #00796b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    h2, h3 {
+      color: #009688;
+      font-weight: 600;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    form {
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+      margin-bottom: 30px;
+      width: 100%;
+      max-width: 500px;
+    }
+
+    form label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: bold;
+      color: #00796b;
+    }
+
+    form input, form select {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 15px;
+      border-radius: 8px;
+      border: 1px solid #b2dfdb;
+      font-size: 15px;
+    }
+
+    form button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 12px;
+      font-weight: bold;
+      background-color: #26c6da;
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s, transform 0.2s;
+    }
+
+    form button:hover {
+      background-color: #00acc1;
+      transform: translateY(-2px);
+    }
+
+    form button:active {
+      transform: scale(0.97);
+    }
+
+    table.dataTable {
+      background-color: #ffffff;
+      border-radius: 15px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+      width: 90% !important;
+      max-width: 900px !important;
+      margin: 0 auto 40px auto;
+      font-size: 15px;
+      color: #00796b;
+    }
+
+    table.dataTable thead th {
+      background-color: #26c6da;
+      color: white;
+      font-weight: 600;
+      border-radius: 12px;
+      padding: 12px 25px;
+    }
+
+    table.dataTable tbody tr {
+      background-color: #e0f7f4;
+    }
+
+    table.dataTable tbody td {
+      padding: 12px 25px;
+      vertical-align: middle;
+    }
+
+    table.dataTable button {
+      background-color: #26c6da;
+      border: none;
+      border-radius: 10px;
+      color: white;
+      padding: 6px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin: 0 5px;
+      transition: background-color 0.3s, transform 0.2s;
+    }
+
+    table.dataTable button:hover {
+      background-color: #00acc1;
+      transform: translateY(-1px);
+    }
+
+    table.dataTable button:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body>
+
+  <h2>🐾 Agrega a tu amigo</h2>
+
+  <!-- Formulario Mascota -->
+  <form id="form-mascota">
+    <input type="hidden" id="mascota-id">
+
+    <label for="nombre">Nombre de la Mascota:</label>
+    <input type="text" id="nombre" required>
+
+    <label for="tipo">Tipo de Mascota:</label>
+    <select id="tipo" required>
+      <option value="">--Selecciona--</option>
+      <option value="Perro">Perro</option>
+      <option value="Gato">Gato</option>
+      <option value="Ave">Ave</option>
+      <option value="Otro">Otro</option>
+    </select>
+
+    <label for="raza">Raza:</label>
+    <input type="text" id="raza" required>
+
+    <label for="edad">Edad (años):</label>
+    <input type="number" id="edad" min="0" required>
+
+    <button type="submit" id="btn-guardar">Guardar Mascota</button>
+    <button type="button" id="btn-modificar" style="display:none;">Modificar Mascota</button>
+    <button type="reset" id="btn-cancelar">Cancelar</button>
+  </form>
+
+  <!-- Tabla -->
+  <h3>🐕 Mis Mascotas</h3>
+  <table id="tabla-mascotas" class="display" style="width:100%;">
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Tipo</th>
+        <th>Raza</th>
+        <th>Edad</th>
+        <th>Fecha</th>
+        <th>Creador</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+  <script>
+    const form = document.getElementById('form-mascota');
+    const btnGuardar = document.getElementById('btn-guardar');
+    const btnModificar = document.getElementById('btn-modificar');
+    const mascotaIdInput = document.getElementById('mascota-id');
+
+    async function cargarTabla() {
+      const resp = await fetch('/api/mascotas', {
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+      });
+      const mascotas = await resp.json();
+
+      const tabla = $('#tabla-mascotas').DataTable();
+      tabla.clear();
+
+      mascotas.forEach(m => {
+        let creador = 'Desconocido';
+        if (m.creador && typeof m.creador === 'object') {
+          creador = m.creador.nombre || m.creador.correo || 'Usuario';
+        } else if (typeof m.creador === 'string') {
+          creador = m.creador;
+        }
+
+        tabla.row.add([
+          m.nombre,
+          m.tipo,
+          m.raza,
+          m.edad,
+          new Date(m.fechaCreacion).toLocaleString(),
+          creador,
+          `
+          <button onclick='editarMascota("${m._id}")'>Modificar</button>
+          <button onclick='eliminarMascota("${m._id}")'>Eliminar</button>
+          `
+        ]);
+      });
+
+      tabla.draw();
+    }
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const mascota = {
+        nombre: document.getElementById('nombre').value,
+        tipo: document.getElementById('tipo').value,
+        raza: document.getElementById('raza').value,
+        edad: document.getElementById('edad').value
+      };
+
+      await fetch('/api/mascotas', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + localStorage.getItem('token') 
+        },
+        body: JSON.stringify(mascota)
+      });
+
+      form.reset();
+      cargarTabla();
+    });
+
+    async function editarMascota(id) {
+      const resp = await fetch(`/api/mascotas/${id}`, {
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+      });
+      const m = await resp.json();
+
+      document.getElementById('nombre').value = m.nombre;
+      document.getElementById('tipo').value = m.tipo;
+      document.getElementById('raza').value = m.raza;
+      document.getElementById('edad').value = m.edad;
+      mascotaIdInput.value = m._id;
+      btnGuardar.style.display = 'none';
+      btnModificar.style.display = 'inline';
+    }
+
+    btnModificar.addEventListener('click', async () => {
+      const id = mascotaIdInput.value;
+      const mascota = {
+        nombre: document.getElementById('nombre').value,
+        tipo: document.getElementById('tipo').value,
+        raza: document.getElementById('raza').value,
+        edad: document.getElementById('edad').value
+      };
+
+      await fetch(`/api/mascotas/${id}`, {
+        method: 'PUT',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + localStorage.getItem('token') 
+        },
+        body: JSON.stringify(mascota)
+      });
+
+      form.reset();
+      mascotaIdInput.value = '';
+      btnGuardar.style.display = 'inline';
+      btnModificar.style.display = 'none';
+      cargarTabla();
+    });
+
+    async function eliminarMascota(id) {
+      if (!confirm('¿Seguro que deseas eliminar esta mascota?')) return;
+      await fetch(`/api/mascotas/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+      });
+      cargarTabla();
+    }
+
+    $(document).ready(() => {
+      $('#tabla-mascotas').DataTable({ responsive: true });
+      cargarTabla();
+    });
+  </script>
+</body>
+</html>

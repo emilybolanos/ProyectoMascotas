@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Feed de Mascotas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      background: linear-gradient(135deg, #d0f0ec, #e0f7f4); /* Fondo celeste */
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      background: #ffffff;
+      width: 100%;
+      padding: 15px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      color: #009688; /* Título celeste/verde */
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    /* Feed estilo Instagram */
+    #feed {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 25px;
+      width: 100%;
+      max-width: 600px;
+      padding-bottom: 50px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 15px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      font-weight: bold;
+      color: #262626;
+      border-bottom: 1px solid #eee;
+    }
+
+    .card-body {
+      padding: 15px;
+      color: #333;
+    }
+
+    .card-body p {
+      margin: 6px 0;
+      font-size: 14px;
+    }
+
+    .card-footer {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid #eee;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-start;
+      gap: 20px;
+      padding: 12px;
+    }
+
+    .actions button {
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      transition: transform 0.2s, color 0.3s;
+    }
+
+    .actions button:hover {
+      transform: scale(1.2);
+    }
+
+    .likes-comments {
+      padding: 0 15px 10px 15px;
+      font-size: 14px;
+      color: #555;
+    }
+
+    .comments-section {
+      padding: 0 15px 15px 15px;
+    }
+
+    .comment {
+      font-size: 14px;
+      margin: 4px 0;
+      background: #f0f0f0;
+      padding: 6px 10px;
+      border-radius: 10px;
+      display: inline-block;
+    }
+
+    .add-comment {
+      display: flex;
+      margin-top: 10px;
+      border-top: 1px solid #eee;
+      padding-top: 10px;
+    }
+
+    .add-comment input {
+      flex: 1;
+      border: none;
+      padding: 8px;
+      font-size: 14px;
+      border-radius: 20px;
+      background: #f0f0f0;
+      outline: none;
+    }
+
+    .add-comment button {
+      margin-left: 10px;
+      padding: 8px 14px;
+      border: none;
+      background: #26c6da; /* Botón celeste */
+      color: white;
+      font-weight: bold;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .add-comment button:hover {
+      background: #00acc1;
+    }
+  </style>
+</head>
+<body>
+
+  <header>🐾 Feed de Mascotas</header>
+
+  <!-- Feed -->
+  <div id="feed"></div>
+
+  <script>
+    const feed = document.getElementById('feed');
+
+    async function cargarFeed() {
+      const resp = await fetch('/api/mascotas', {
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+      });
+      const mascotas = await resp.json();
+
+      feed.innerHTML = '';
+      mascotas.forEach(m => {
+        let creador = 'Desconocido';
+        if (m.creador && typeof m.creador === 'object') {
+          creador = m.creador.nombre || m.creador.correo || 'Usuario';
+        } else if (typeof m.creador === 'string') {
+          creador = m.creador;
+        }
+
+        let bodyHtml = ``;
+        if (m.tipo && m.tipo.trim() !== "") {
+          bodyHtml += `<p><strong>Especie:</strong> ${m.tipo}</p>`;
+        }
+        if (m.raza && m.raza.trim() !== "") {
+          bodyHtml += `<p><strong>Raza:</strong> ${m.raza}</p>`;
+        }
+        if (m.edad !== undefined && m.edad !== null && m.edad !== "") {
+          bodyHtml += `<p><strong>Edad:</strong> ${m.edad} años</p>`;
+        }
+        bodyHtml += `<p><strong>Creador:</strong> ${creador}</p>`;
+
+        const card = document.createElement('div');
+        card.classList.add('card');
+
+        // estado interno de cada post
+        let likes = 0;
+        let comentarios = [];
+
+        card.innerHTML = `
+          <div class="card-header">
+            <span>${m.nombre}</span>
+            <span style="font-size:12px; color:#999;">${new Date(m.fechaCreacion).toLocaleDateString()}</span>
+          </div>
+          <div class="card-body">
+            ${bodyHtml}
+          </div>
+          <div class="card-footer">
+            <div class="actions">
+              <button class="like-btn">❤️</button>
+              <button class="comment-btn">💬</button>
+            </div>
+            <div class="likes-comments">
+              <span class="likes-count">${likes} Me gusta</span> · 
+              <span class="comments-count">${comentarios.length} Comentarios</span>
+            </div>
+            <div class="comments-section"></div>
+            <div class="add-comment">
+              <input type="text" placeholder="Escribe un comentario...">
+              <button>Publicar</button>
+            </div>
+          </div>
+        `;
+
+        // Like
+        const likeBtn = card.querySelector('.like-btn');
+        const likesCount = card.querySelector('.likes-count');
+        let liked = false;
+
+        likeBtn.addEventListener('click', () => {
+          liked = !liked;
+          likes += liked ? 1 : -1;
+          likesCount.textContent = `${likes} Me gusta`;
+          likeBtn.style.color = liked ? "red" : "black";
+        });
+
+        // Comentarios
+        const commentsSection = card.querySelector('.comments-section');
+        const commentInput = card.querySelector('.add-comment input');
+        const commentBtn = card.querySelector('.add-comment button');
+        const commentsCount = card.querySelector('.comments-count');
+
+        commentBtn.addEventListener('click', () => {
+          const texto = commentInput.value.trim();
+          if (texto !== "") {
+            comentarios.push(texto);
+            const commentEl = document.createElement('div');
+            commentEl.classList.add('comment');
+            commentEl.textContent = texto;
+            commentsSection.appendChild(commentEl);
+            commentInput.value = "";
+            commentsCount.textContent = `${comentarios.length} Comentarios`;
+          }
+        });
+
+        feed.appendChild(card);
+      });
+    }
+
+    cargarFeed();
+  </script>
+</body>
+</html>
